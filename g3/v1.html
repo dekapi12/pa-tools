@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>3조 기록도구 v1</title>
+<style>
+:root{
+  --bg:#14171c; --panel:#1d2128; --panel2:#252a33; --line:#343b47;
+  --text:#e8ebf0; --muted:#9aa3b2; --accent:#4f9dff;
+  --ok:#2fb36d; --ng:#e5534b; --na:#8a93a3; --warn:#e8a33d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--ng)}
+input,select,textarea{background:#11141a;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+textarea{width:100%;resize:vertical}
+kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;
+  border-radius:4px;background:var(--panel2);font-family:ui-monospace,Menlo,monospace;font-size:12px;text-align:center}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:17px;margin:0 auto 0 0}
+header h1 .ver{font-size:13px;font-weight:400;color:var(--muted);margin-left:8px}
+header label{color:var(--muted)}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14px 16px}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+section h2{font-size:14px;margin:0 0 10px;color:var(--muted);font-weight:600}
+
+/* 영상 */
+.src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.src input[type=url]{flex:1;min-width:200px}
+.stage{position:relative;background:#000;aspect-ratio:16/9;border-radius:8px;overflow:hidden}
+.stage video,.stage iframe,#ytBox{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:20px;line-height:1.8}
+.stage.drag{outline:3px dashed var(--accent);outline-offset:-6px}
+#ytShield{position:absolute;inset:0;cursor:pointer;display:none}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.time{font-family:ui-monospace,Menlo,monospace;font-size:16px;min-width:150px}
+.focus{margin-left:auto;font-size:12px;padding:4px 10px;border-radius:20px;background:#173a26;color:#7fe0a8}
+.focus.lost{background:#4a2a10;color:#ffc27a}
+
+/* 입력 */
+.pending{display:none;margin-top:10px;padding:12px;border:2px solid var(--accent);border-radius:10px;background:#16263d}
+.pending.on{display:block}
+.pending .head{font-size:16px;margin-bottom:10px}
+.pending .btns{display:flex;flex-wrap:wrap;gap:8px}
+.pending .btns button{font-size:15px;padding:10px 16px}
+.b-ok{border-color:var(--ok)!important}.b-ng{border-color:var(--ng)!important}.b-na{border-color:var(--na)!important}
+.keyhelp{margin-top:10px;color:var(--muted);font-size:12px;line-height:2}
+
+/* 기록목록 */
+.tablewrap{max-height:420px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}
+td input{width:100%;min-width:60px}
+td.num{color:var(--muted);text-align:right}
+.tbtn{font-family:ui-monospace,Menlo,monospace;padding:3px 8px}
+tr.flash{animation:flash 1.2s}
+@keyframes flash{from{background:#2a4a75}to{background:transparent}}
+.r-success{color:var(--ok)}.r-fail{color:var(--ng)}.r-nj{color:var(--na)}
+
+/* 집계 */
+.sum td,.sum th{text-align:right}.sum td:first-child,.sum th:first-child{text-align:left}
+.rate{font-size:18px;font-weight:700}
+.calc{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.7}
+
+/* 정의서 */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.def{border-radius:8px;transition:box-shadow .2s}
+.def.hl{box-shadow:0 0 0 2px var(--accent)}
+.def dl{margin:0}
+.def dt{color:var(--accent);font-weight:600;font-size:12px;margin-top:10px}
+.def dd{margin:3px 0 0;white-space:pre-wrap;line-height:1.65}
+.def dd.blank{color:var(--warn)}
+.def .formula{background:var(--panel2);border-radius:6px;padding:8px 10px;font-weight:600}
+.defedit label{display:block;color:var(--accent);font-size:12px;font-weight:600;margin:10px 0 3px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin-top:10px}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2b313c;border:1px solid var(--line);
+  border-radius:8px;padding:10px 14px;display:none;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:10}
+#toast.on{display:flex}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>경기분석 기록도구 <span class="ver">3조 · v1</span></h1>
+  <label>분석관 <input id="analyst" size="10" placeholder="이름"></label>
+  <button id="btnCsv" class="primary">CSV 내려받기</button>
+  <button id="btnClear" class="danger">기록 모두 지우기</button>
+</header>
+
+<main>
+  <div>
+    <section>
+      <div class="src">
+        <button id="btnFile">영상파일 열기</button>
+        <input id="fileInput" type="file" accept="video/*" hidden>
+        <input id="ytUrl" type="url" placeholder="YouTube URL 을 붙여넣기">
+        <button id="btnYt">YouTube 열기</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="empty" id="empty">영상파일을 열거나 여기에 끌어다 놓으십시오.<br>YouTube 는 웃칸에 URL 을 붙여넣으십시오.</div>
+        <video id="video" hidden playsinline></video>
+        <div id="ytBox" hidden></div>
+        <div id="ytShield" title="눌러서 재생/일시정지"></div>
+      </div>
+      <div class="controls">
+        <button id="btnBack">◀◀ 5초</button>
+        <button id="btnPlay">재생 / 정지</button>
+        <button id="btnFwd">5초 ▶▶</button>
+        <select id="rate" title="재생속도">
+          <option value="0.25">0.25배</option><option value="0.5">0.5배</option>
+          <option value="1" selected>1배</option><option value="1.5">1.5배</option><option value="2">2배</option>
+        </select>
+        <span class="time" id="time">00:00.0 / 00:00</span>
+        <label id="ytDirectWrap" hidden><input type="checkbox" id="ytDirect"> YouTube 화면 직접 조작</label>
+        <span class="focus" id="focus">건반입력 준비됨</span>
+      </div>
+      <div class="controls">
+        <label><input type="checkbox" id="optPause" checked> 건반을 누르면 일시정지</label>
+        <label><input type="checkbox" id="optResume" checked> 결과를 고르면 다시 재생</label>
+      </div>
+
+      <div class="pending" id="pending">
+        <div class="head" id="pendingHead"></div>
+        <div class="btns">
+          <button class="b-ok" data-res="success"><kbd>1</kbd> 성공</button>
+          <button class="b-ng" data-res="fail"><kbd>0</kbd> 실패</button>
+          <button class="b-na" data-res="nj"><kbd>N</kbd> 판정불가</button>
+          <button data-res="cancel"><kbd>Esc</kbd> 취소</button>
+        </div>
+      </div>
+
+      <div class="keyhelp" id="keyhelp"></div>
+    </section>
+
+    <section>
+      <h2>기록목록 <span id="count"></span></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>번호</th><th>영상시간</th><th>지표</th><th>결과</th><th>선수번호</th><th>메모</th><th></th></tr></thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
+      <div class="note">영상시간을 누르면 그 장면으로 이동합니다. 결과는 목록에서 고칠수 있습니다. 잘못 입력한 기록은 ✕ 로 삭제합니다.</div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>집계</h2>
+      <table class="sum">
+        <thead><tr><th>지표</th><th>세운 수</th><th>성공</th><th>실패</th><th>판정불가</th><th>비률</th></tr></thead>
+        <tbody id="sum"></tbody>
+      </table>
+      <div class="calc" id="calc"></div>
+    </section>
+
+    <section>
+      <h2>정의서 (판정기준)</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="defView"></div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo">되돌리기</button></div>
+
+<!--
+  정의서의 기본값. 조의 정의서 v2 를 여기에 써넣으면 제출하는 HTML 파일에 그대로 남는다.
+  (도구안의 《정의서 고치기》로 고친 내용은 그 브라우저에만 저장된다.
+   《정의서를 넣은 HTML 내려받기》를 쓰면 고친 정의서가 들어간 HTML 파일을 만들수 있다.)
+-->
+<script type="application/json" id="defsData">
+[
+  {
+    "id": "shot",
+    "name": "슛성공률",
+    "key": "2·3",
+    "metric": "슛성공률 ＝ 슛성공수 ÷ 슛시도수 × 100",
+    "scope": "2P와 3P슛을 대상으로 한다. 선수가 볼에서 손을 뗀 시점에서 1번으로 세운다.",
+    "success": "슛한 볼이 링을 거쳐 네트를 지나 들어간 경우.\n골텐딩으로 득점이 인정된 경우.",
+    "fail": "볼이 링에 닿고 들어가지 않았던 경우, 닿지 않고 들어가지 않았던 경우.\n상대선수에게 블로크당하고 들어가지 않았던 경우.",
+    "timing": "선수가 볼에서 손을 뗀 순간부터 볼이 링을 통과하는가를 본다. 슛의 결과가 확정된 시점에서 판정한다.",
+    "exception": "슛동작중에 파울을 받아 슛이 떨어지고 프리스로가 된 경우는 슛시도수에 넣지 않는다. 들어간 경우는 성공으로 하고 시도수에 포함한다.\n영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  },
+  {
+    "id": "oreb",
+    "name": "오휀스리바운드 지배률",
+    "key": "O",
+    "metric": "오휀스리바운드 지배률 ＝ 자기팀 오휀스리바운드수 ÷ (자기팀 오휀스리바운드 ＋ 상대팀 디휀스리바운드) × 100",
+    "scope": "자기팀이 슛을 넣지 못한 후, 볼이 링이나 백보드에 닿고 떨어져서 볼을 확보할 때까지를 대상으로 한다. 자기팀이 볼을 확보한 경우 오휀스리바운드 1번으로 세운다.",
+    "success": "자기팀 선수가 슛실패후의 볼을 잡은 경우, 또는 팁으로 확보한 경우.",
+    "fail": "상대팀 선수가 볼을 확보한 경우, 또는 볼이 코트밖에 나가고 상대팀의 스로인이 된 경우.",
+    "timing": "자기팀의 슛이 링, 백보드에 닿은 순간부터 떨어져서 자기팀·상대팀의 어느 선수가 볼을 먼저 확보하는가를 본다.",
+    "exception": "슛이 링이나 백보드에 닿지 않고 공중에서 확보한 경우 ✕ (세우지 않는다).\n볼이 링에 닿은 후 량팀 선수가 누구도 만지지 않고 밖에 나간 경우 → (처리를 조에서 확인)\n영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  },
+  {
+    "id": "dreb",
+    "name": "디휀스리바운드 지배률",
+    "key": "D",
+    "metric": "디휀스리바운드 지배률 ＝ 자기팀 디휀스리바운드수 ÷ (자기팀 디휀스리바운드 ＋ 상대팀 오휀스리바운드) × 100",
+    "scope": "상대팀이 슛을 넣지 못하고 볼이 링에 맞고 떨어져서 확보할 때까지를 대상으로 한다. 자기팀이 볼을 확보한 경우 디휀스리바운드 1번으로 세운다.",
+    "success": "상대의 슛이 떨어진 후, 자기팀의 선수가 볼을 확보한 경우. 볼을 확보하고 자기팀의 공격으로 이행한 경우.",
+    "fail": "상대팀이 볼을 확보한 경우. 볼이 코트밖에 나가서 상대팀의 스로인이 된 경우.",
+    "timing": "상대의 슛이 링 혹은 백보드에 닿은 순간부터 어느 팀이 볼을 확보할 때까지를 본다.",
+    "exception": "영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  },
+  {
+    "id": "to",
+    "name": "턴오버률",
+    "key": "T·A",
+    "metric": "턴오버률 ＝ 턴오버수 ÷ 공격회수 × 100",
+    "scope": "자기팀이 볼을 보유하여 슛, 상대팀의 볼보유 등으로 공격이 끝날 때까지를 대상으로 한다. 패스미스, 드리블미스, 볼을 빼앗긴 경우를 대상으로 한다.",
+    "success": "턴오버에는 성공조건은 없다. 공격중에 슛까지 간 공격은 턴오버 0번으로 한다.",
+    "fail": "패스가 우리편에 가지 않고 상대선수가 볼을 확보한 경우.\n드리블중에 상대선수에게 볼을 빼앗긴 경우.\n볼을 가진채 라인을 밟거나 넘은 경우.\n트래블링, 더블드리블, 24초·8초·5초·3초 등의 위반으로 상대팀의 볼이 된 경우 (턴오버로 판정).",
+    "timing": "자기팀이 볼을 보유한 순간부터 상대팀이 볼을 확보할 때까지를 본다. 미스로 상대팀에 공격권이 이행한 시점에서 턴오버로 판정한다.",
+    "exception": "패스미스라도 우리편이 잡고 계속 자기팀이 공격한 경우는 턴오버에 포함하지 않는다.\n디휀스리바운드로 잡은 경우 ✕. 프리스로의 경우 ✕. 상대팀의 파울로 공격이 끊긴 경우 ✕.\n영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  }
+]
+</script>
+
+<script>
+'use strict';
+const ORIGINAL_HTML = '<!doctype html>\n' + document.documentElement.outerHTML;
+
+const RESULTS = {
+  success: { label: '성공',     cls: 'r-success' },
+  fail:    { label: '실패',     cls: 'r-fail' },
+  nj:      { label: '판정불가', cls: 'r-nj' },
+  event:   { label: '기록',     cls: '' },
+};
+const RESULT_BY_DIGIT = { '1': 'success', '0': 'fail' };
+// 건반 → 지표. result : 결과를 고른다 / instant : 누르면 곧 기록
+const KEYMAP = {
+  '2': { ind: 'shot', sub: '2P',     mode: 'result' },
+  '3': { ind: 'shot', sub: '3P',     mode: 'result' },
+  'O': { ind: 'oreb', sub: '',       mode: 'result' },
+  'D': { ind: 'dreb', sub: '',       mode: 'result' },
+  'T': { ind: 'to',   sub: '턴오버', mode: 'instant' },
+  'A': { ind: 'to',   sub: '공격',   mode: 'instant' },
+};
+const DEF_FIELDS = [
+  ['metric',    '지표명과 계산방법'],
+  ['scope',     '① 범위 ― 무엇을 1번으로 세우는가'],
+  ['success',   '② 《성공》의 조건'],
+  ['fail',      '② 《실패》의 조건'],
+  ['timing',    '③ 판정시점 ― 언제까지 보고 판정하는가'],
+  ['exception', '④ 례외규칙 ― 판단이 어려운 장면과 그 처리'],
+];
+// 조선어입력상태에서는 e.key 가 자모로 오므로 자모 → 로마자 대응표로도 판별한다 (두벌식)
+const JAMO = { 'ㅂ':'Q','ㅈ':'W','ㄷ':'E','ㄱ':'R','ㅅ':'T','ㅛ':'Y','ㅕ':'U','ㅑ':'I','ㅐ':'O','ㅔ':'P',
+  'ㅁ':'A','ㄴ':'S','ㅇ':'D','ㄹ':'F','ㅎ':'G','ㅗ':'H','ㅓ':'J','ㅏ':'K','ㅣ':'L',
+  'ㅋ':'Z','ㅌ':'X','ㅊ':'C','ㅍ':'V','ㅠ':'B','ㅜ':'N','ㅡ':'M',
+  'ㅃ':'Q','ㅉ':'W','ㄸ':'E','ㄲ':'R','ㅆ':'T','ㅒ':'O','ㅖ':'P' };
+
+// 조마다 저장장소를 나눈다 (같은 콤퓨터에서 다른 조의 도구를 열어도 기록이 섞이지 않게)
+const TOOL_ID = 'g3';
+const LS = { records: `pa-tool.${TOOL_ID}.records`, defs: `pa-tool.${TOOL_ID}.defs`, analyst: 'pa-tool.analyst' };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const BASE_DEFS = JSON.parse($('defsData').textContent);
+
+// 새 판의 파일에서 정의서가 바뀌었으면, 브라우저에 남은 앞판의 정의서가 아니라 파일의 정의서를 쓴다
+const BASE_SIG = JSON.stringify(BASE_DEFS);
+const savedDefs = store.get(LS.defs, null);
+let defs = (savedDefs && savedDefs.base === BASE_SIG) ? savedDefs.defs : structuredClone(BASE_DEFS);
+const saveDefs = () => store.set(LS.defs, { base: BASE_SIG, defs });
+let records = store.get(LS.records, []);
+let pending = null;          // { def, t, wasPlaying }
+let activeTab = defs[0]?.id;
+let editing = false;
+let lastDeleted = null;      // { rec, index }
+
+function fmt(t, withTenth = true) {
+  if (!isFinite(t) || t < 0) t = 0;
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  const ss = withTenth ? s.toFixed(1).padStart(4, '0') : String(Math.floor(s)).padStart(2, '0');
+  return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + ss;
+}
+const saveRecords = () => store.set(LS.records, records);
+const defById = id => defs.find(d => d.id === id);
+
+/* ───────── 영상 ───────── */
+const video = $('video');
+const player = {
+  kind: null, yt: null, ytReady: false, src: '',
+  time()     { return this.kind === 'file' ? video.currentTime : (this.ytReady ? this.yt.getCurrentTime() : 0); },
+  duration() { return this.kind === 'file' ? video.duration : (this.ytReady ? this.yt.getDuration() : 0); },
+  playing()  { return this.kind === 'file' ? !video.paused && !video.ended : (this.ytReady && this.yt.getPlayerState() === 1); },
+  play()     { if (this.kind === 'file') video.play(); else if (this.ytReady) this.yt.playVideo(); },
+  pause()    { if (this.kind === 'file') video.pause(); else if (this.ytReady) this.yt.pauseVideo(); },
+  toggle()   { this.playing() ? this.pause() : this.play(); },
+  seek(t)    { t = Math.max(0, t); if (this.kind === 'file') video.currentTime = t; else if (this.ytReady) this.yt.seekTo(t, true); },
+  rate(r)    { if (this.kind === 'file') video.playbackRate = r; else if (this.ytReady) this.yt.setPlaybackRate(r); },
+};
+
+function resetStage() {
+  video.pause(); video.removeAttribute('src'); video.load(); video.hidden = true;
+  if (player.yt) { player.yt.destroy(); player.yt = null; }
+  player.ytReady = false;
+  $('ytBox')?.remove();
+  $('ytShield').before(Object.assign(document.createElement('div'), { id: 'ytBox', hidden: true }));
+  $('ytShield').style.display = 'none';
+  $('ytDirectWrap').hidden = true;
+  $('empty').hidden = true;
+}
+
+function openFile(file) {
+  if (!file) return;
+  resetStage();
+  player.kind = 'file'; player.src = file.name;
+  video.src = URL.createObjectURL(file);
+  video.hidden = false; video.controls = true;
+  video.playbackRate = +$('rate').value;
+}
+
+$('btnFile').onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; document.activeElement.blur(); };
+const stage = $('stage');
+stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('drag'); });
+stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
+stage.addEventListener('drop', e => {
+  e.preventDefault(); stage.classList.remove('drag');
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith('video/')) || e.dataTransfer.files[0];
+  openFile(f);
+});
+// 영상에 초점이 남으면 Space·화살표가 브라우저의 기본조작과 겹치므로 초점을 뺀다
+video.addEventListener('click', () => setTimeout(() => video.blur(), 0));
+video.addEventListener('seeked', () => video.blur());
+
+function parseYouTube(url) {
+  url = url.trim();
+  if (/^[\w-]{11}$/.test(url)) return { id: url, start: 0 };
+  let u; try { u = new URL(url); } catch (e) { return null; }
+  let id = null;
+  if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1, 12);
+  else if (u.searchParams.get('v')) id = u.searchParams.get('v');
+  else { const m = u.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[2]; }
+  if (!id) return null;
+  const t = u.searchParams.get('t') || u.searchParams.get('start') || '0';
+  const mm = t.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
+  const start = mm ? (+mm[1] || 0) * 3600 + (+mm[2] || 0) * 60 + (+mm[3] || 0) : 0;
+  return { id, start };
+}
+
+let ytApi = null;
+function loadYTApi() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  return ytApi ||= new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = resolve;
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytApi = null; reject(); };
+    document.head.appendChild(s);
+  });
+}
+
+async function openYouTube() {
+  const p = parseYouTube($('ytUrl').value);
+  if (!p) { alert('YouTube URL 을 알아볼수 없습니다.'); return; }
+  if (location.protocol === 'file:') {
+    toast('파일을 직접 연 상태에서는 YouTube가 재생되지 않을수 있습니다. 재생되지 않으면 영상파일을 내려받아 《영상파일 열기》를 쓰십시오.', false);
+  }
+  try { await loadYTApi(); } catch (e) { alert('YouTube 에 련결할수 없습니다. 인터네트련결을 확인하십시오.'); return; }
+  resetStage();
+  player.kind = 'yt'; player.src = 'https://youtu.be/' + p.id;
+  $('ytBox').hidden = false;
+  player.yt = new YT.Player('ytBox', {
+    videoId: p.id,
+    playerVars: { start: p.start, rel: 0, playsinline: 1, disablekb: 1, origin: location.origin },
+    events: {
+      onReady: () => { player.ytReady = true; player.rate(+$('rate').value); },
+      onError: e => alert('YouTube 영상을 재생할수 없습니다 (오유코드 ' + e.data + ').\n소유자가 다른 싸이트에서의 재생을 막은 영상일수 있습니다.'),
+    },
+  });
+  $('ytShield').style.display = $('ytDirect').checked ? 'none' : 'block';
+  $('ytDirectWrap').hidden = false;
+  document.activeElement.blur();
+}
+$('btnYt').onclick = openYouTube;
+$('ytUrl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) openYouTube(); });
+// YouTube 화면을 직접 누르면 건반입력이 영상안에 빼앗기므로, 보통은 투명한 덮개로 눌림을 받는다
+$('ytShield').onclick = () => player.toggle();
+$('ytDirect').onchange = e => { $('ytShield').style.display = e.target.checked ? 'none' : 'block'; e.target.blur(); };
+
+$('btnPlay').onclick = () => player.toggle();
+$('btnBack').onclick = () => player.seek(player.time() - 5);
+$('btnFwd').onclick  = () => player.seek(player.time() + 5);
+$('rate').onchange = e => { player.rate(+e.target.value); e.target.blur(); };
+document.querySelectorAll('.controls button').forEach(b => b.addEventListener('mouseup', () => b.blur()));
+
+setInterval(() => {
+  $('time').textContent = fmt(player.time()) + ' / ' + fmt(player.duration(), false);
+  const lost = !document.hasFocus() || document.activeElement?.tagName === 'IFRAME';
+  const f = $('focus');
+  f.classList.toggle('lost', lost);
+  f.textContent = lost ? '건반입력 안됨 ― 영상밖의 빈곳을 누르십시오' : '건반입력 준비됨';
+}, 200);
+
+/* ───────── 기록 ───────── */
+function startPending(def, sub = '') {
+  const wasPlaying = pending ? pending.wasPlaying : player.playing();
+  if ($('optPause').checked) player.pause();
+  pending = { def, sub, t: player.time(), wasPlaying };
+  $('pendingHead').innerHTML = `<b>${esc(def.name)}${sub ? ' ' + esc(sub) : ''}</b> &nbsp;${fmt(pending.t)} &nbsp;― 결과를 고르십시오`;
+  $('pending').classList.add('on');
+  activeTab = def.id; editing = false; renderDefs(true);
+}
+
+function finishPending(res) {
+  if (!pending) return;
+  const p = pending; pending = null;
+  $('pending').classList.remove('on');
+  if (res !== 'cancel') {
+    const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      ind: p.def.id, sub: p.sub, t: p.t, result: res, player: '', memo: '', src: player.src, at: new Date().toISOString() };
+    records.push(rec); saveRecords(); render(rec.id);
+  }
+  if ($('optPause').checked && $('optResume').checked && p.wasPlaying) player.play();
+  $('defView').querySelector('.def')?.classList.remove('hl');
+}
+document.querySelectorAll('#pending button').forEach(b => b.onclick = () => { finishPending(b.dataset.res); b.blur(); });
+
+function recordInstant(def, sub) {
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    ind: def.id, sub, t: player.time(), result: 'event', player: '', memo: '', src: player.src, at: new Date().toISOString() };
+  records.push(rec); saveRecords(); render(rec.id);
+}
+function deleteRecord(id) {
+  const i = records.findIndex(r => r.id === id);
+  if (i < 0) return;
+  lastDeleted = { rec: records[i], index: i };
+  records.splice(i, 1); saveRecords(); render();
+  const d = defById(lastDeleted.rec.ind);
+  toast(`${fmt(lastDeleted.rec.t)} ${d ? d.name : ''} ${lastDeleted.rec.sub || ''} ${RESULTS[lastDeleted.rec.result].label} 기록을 삭제했습니다`);
+}
+function undoDelete() {
+  if (!lastDeleted) return;
+  records.splice(lastDeleted.index, 0, lastDeleted.rec);
+  const id = lastDeleted.rec.id; lastDeleted = null;
+  saveRecords(); render(id); hideToast();
+}
+let toastTimer;
+function toast(msg, undo = true) {
+  $('toastMsg').textContent = msg; $('toast').classList.add('on');
+  $('toastUndo').hidden = !undo;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
+}
+function hideToast() { $('toast').classList.remove('on'); }
+$('toastUndo').onclick = e => { undoDelete(); e.target.blur(); };
+
+/* ───────── 건반 ───────── */
+function letterOf(e) {
+  if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
+  if (e.key && e.key.length === 1) return JAMO[e.key] || e.key.toUpperCase();
+  return null;
+}
+function digitOf(e) {
+  const m = e.code.match(/^(?:Digit|Numpad)([0-9])$/);
+  return m ? m[1] : (/^[0-9]$/.test(e.key) ? e.key : null);
+}
+const isTyping = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) &&
+  !(el.tagName === 'INPUT' && /^(checkbox|radio|button|file)$/.test(el.type));
+
+window.addEventListener('keydown', e => {
+  const el = document.activeElement;
+  if (isTyping(el)) {
+    if ((e.key === 'Enter' && !e.isComposing && el.tagName === 'INPUT') || e.key === 'Escape') el.blur();
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) {
+    if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ' && lastDeleted) { e.preventDefault(); undoDelete(); }
+    return;
+  }
+  const digit = digitOf(e);
+  if (pending && digit && RESULT_BY_DIGIT[digit]) { e.preventDefault(); finishPending(RESULT_BY_DIGIT[digit]); return; }
+  if (pending && letterOf(e) === 'N') { e.preventDefault(); finishPending('nj'); return; }
+  if (!pending && digit && KEYMAP[digit] && !e.repeat) { e.preventDefault(); startPending(defById(KEYMAP[digit].ind), KEYMAP[digit].sub); return; }
+  if (e.key === 'Escape') { if (pending) { e.preventDefault(); finishPending('cancel'); } return; }
+  if (e.code === 'Space') { e.preventDefault(); player.toggle(); return; }
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    const step = e.shiftKey ? 1 : 5;
+    player.seek(player.time() + (e.code === 'ArrowLeft' ? -step : step));
+    return;
+  }
+  if ((e.code === 'Backspace' || e.code === 'Delete') && !pending) {
+    e.preventDefault();
+    const last = records.reduce((a, r) => (!a || r.at > a.at ? r : a), null);
+    if (last) deleteRecord(last.id);
+    return;
+  }
+  const letter = letterOf(e);
+  const km = letter && KEYMAP[letter];
+  if (km && !e.repeat) {
+    e.preventDefault();
+    const def = defById(km.ind);
+    if (km.mode === 'instant') { if (!pending) recordInstant(def, km.sub); }
+    else startPending(def, km.sub);
+  }
+}, true);
+
+/* ───────── 화면그리기 ───────── */
+function render(flashId) {
+  renderList(flashId); renderSummary(); renderKeyhelp();
+}
+
+function renderKeyhelp() {
+  $('keyhelp').innerHTML =
+    '<kbd>2</kbd> 2P슛 <kbd>3</kbd> 3P슛 <kbd>O</kbd> 오휀스리바운드 <kbd>D</kbd> 디휀스리바운드 &nbsp;→&nbsp; <kbd>1</kbd> 성공 <kbd>0</kbd> 실패 <kbd>N</kbd> 판정불가 <kbd>Esc</kbd> 취소<br>' +
+    '<kbd>A</kbd> 공격 1번 &nbsp; <kbd>T</kbd> 턴오버 (누르면 곧 기록)<br>' +
+    '<kbd>Space</kbd> 재생/정지 &nbsp; <kbd>←</kbd><kbd>→</kbd> 5초 (Shift 와 함께 1초) &nbsp; ' +
+    '<kbd>Backspace</kbd> 마지막 기록 삭제 &nbsp; <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> 삭제 되돌리기<br>' +
+    '※ 조선어입력상태에서도 그대로 쓸수 있습니다.';
+}
+
+function sortedRecords() { return [...records].sort((a, b) => a.t - b.t || a.at.localeCompare(b.at)); }
+
+function renderList(flashId) {
+  const rows = sortedRecords();
+  $('count').textContent = `(${rows.length}건)`;
+  $('list').innerHTML = rows.map((r, i) => {
+    const d = defById(r.ind);
+    const opts = Object.entries(RESULTS).map(([k, v]) => `<option value="${k}" ${k === r.result ? 'selected' : ''}>${v.label}</option>`).join('');
+    return `<tr data-id="${r.id}" class="${r.id === flashId ? 'flash' : ''}">
+      <td class="num">${i + 1}</td>
+      <td><button class="tbtn" data-act="seek">${fmt(r.t)}</button></td>
+      <td>${esc(d ? d.name : r.ind)}${r.sub ? ' <b>' + esc(r.sub) + '</b>' : ''}</td>
+      <td><select data-act="result" class="${RESULTS[r.result].cls}">${opts}</select></td>
+      <td><input data-act="player" value="${esc(r.player)}" size="4"></td>
+      <td><input data-act="memo" value="${esc(r.memo)}"></td>
+      <td><button class="danger" data-act="del" title="삭제">✕</button></td></tr>`;
+  }).join('') || '<tr><td colspan="7" style="color:var(--muted)">아직 기록이 없습니다.</td></tr>';
+  if (flashId) $('list').querySelector(`tr[data-id="${flashId}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+$('list').addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  const id = e.target.closest('tr')?.dataset.id;
+  const r = records.find(r => r.id === id);
+  if (!r) return;
+  if (act === 'seek') { player.seek(r.t); e.target.blur(); }
+  if (act === 'del') deleteRecord(id);
+});
+$('list').addEventListener('change', e => {
+  const act = e.target.dataset.act, r = records.find(r => r.id === e.target.closest('tr').dataset.id);
+  if (!r) return;
+  if (act === 'result') { r.result = e.target.value; e.target.className = RESULTS[r.result].cls; e.target.blur(); renderSummary(); }
+  if (act === 'player' || act === 'memo') r[act] = e.target.value.trim();
+  saveRecords();
+});
+
+function tallyOf(rs) {
+  const c = { n: rs.length, success: 0, fail: 0, nj: 0 };
+  rs.forEach(r => { if (r.result in c) c[r.result]++; });
+  const den = c.success + c.fail;          // 판정불가는 분모에서 뺀다
+  c.rate = den ? c.success / den : null;
+  return c;
+}
+const pct = v => v === null ? '―' : (v * 100).toFixed(1) + '%';
+
+function renderSummary() {
+  const by = (ind, sub) => records.filter(r => r.ind === ind && (sub === undefined || r.sub === sub));
+  const rows = [
+    ['슛성공률 2P', tallyOf(by('shot', '2P'))],
+    ['슛성공률 3P', tallyOf(by('shot', '3P'))],
+    ['슛성공률 합계', tallyOf(by('shot'))],
+    ['오휀스리바운드 지배률', tallyOf(by('oreb'))],
+    ['디휀스리바운드 지배률', tallyOf(by('dreb'))],
+  ];
+  const to = by('to', '턴오버').length, att = by('to', '공격').length;
+  const toRate = att ? to / att : null;
+  $('sum').innerHTML = rows.map(([label, c]) => `<tr>
+    <td>${label}</td><td>${c.n}</td>
+    <td class="r-success">${c.success}</td><td class="r-fail">${c.fail}</td><td class="r-nj">${c.nj}</td>
+    <td class="rate">${pct(c.rate)}</td></tr>`).join('') +
+    `<tr><td>턴오버률</td><td>${att}</td><td colspan="3" style="text-align:center">턴오버 ${to}번</td><td class="rate">${pct(toRate)}</td></tr>`;
+  const [s2, s3, st, o, d] = rows.map(r => r[1]);
+  $('calc').innerHTML =
+    `슛성공률 : ${st.success} ÷ ${st.success + st.fail} ＝ ${pct(st.rate)} (2P ${pct(s2.rate)}, 3P ${pct(s3.rate)})<br>` +
+    `오휀스리바운드 지배률 : 자기팀 ${o.success} ÷ (자기팀 ${o.success} ＋ 상대팀 ${o.fail}) ＝ ${pct(o.rate)}<br>` +
+    `디휀스리바운드 지배률 : 자기팀 ${d.success} ÷ (자기팀 ${d.success} ＋ 상대팀 ${d.fail}) ＝ ${pct(d.rate)}<br>` +
+    `턴오버률 : 턴오버 ${to} ÷ 공격 ${att} ＝ ${pct(toRate)}<br>※ 판정불가는 분모에서 뺀다`;
+}
+
+/* ───────── 정의서 ───────── */
+function renderDefs(highlight = false) {
+  if (!defById(activeTab)) activeTab = defs[0]?.id;
+  $('tabs').innerHTML = defs.map(d =>
+    `<button data-id="${d.id}" class="${d.id === activeTab ? 'on' : ''}">${esc(d.name)} <kbd>${esc(d.key)}</kbd></button>`).join('');
+  const d = defById(activeTab);
+  if (!d) { $('defView').innerHTML = ''; return; }
+  if (!editing) {
+    $('defView').innerHTML = `<div class="def ${highlight ? 'hl' : ''}"><dl>` +
+      DEF_FIELDS.map(([k, label]) => {
+        const v = (d[k] || '').trim();
+        return `<dt>${label}</dt><dd class="${k === 'metric' ? 'formula' : ''} ${v ? '' : 'blank'}">${v ? esc(v) : '(아직 쓰지 않았습니다)'}</dd>`;
+      }).join('') + `</dl></div>
+      <div class="row"><button id="btnEdit">정의서 고치기</button></div>
+      <div class="note">조의 정의서 v2 와 같은 문장이 되도록 고쳐두십시오. 고친 내용은 이 브라우저에 저장됩니다.</div>`;
+    $('btnEdit').onclick = () => { editing = true; renderDefs(); };
+  } else {
+    $('defView').innerHTML = `<div class="defedit">
+      <label>지표이름 (목록·집계에 나오는 이름)</label><input id="e_name" value="${esc(d.name)}">
+      <label>건반 (이 도구에서는 고정)</label><input id="e_key" value="${esc(d.key)}" size="5" disabled>
+      ${DEF_FIELDS.map(([k, label]) => `<label>${label}</label><textarea id="e_${k}" rows="${k === 'exception' ? 4 : 2}">${esc(d[k] || '')}</textarea>`).join('')}
+      <div class="row">
+        <button class="primary" id="btnSave">저장</button><button id="btnCancel">취소</button>
+        <button class="danger" id="btnDelDef">이 지표 삭제</button>
+      </div>
+      <div class="row"><button id="btnReset">처음의 정의서로 되돌리기</button><button id="btnExport">정의서를 넣은 HTML 내려받기</button></div>
+      <div class="note">《정의서를 넣은 HTML 내려받기》는 지금의 정의서를 기본값으로 넣은 도구파일을 만듭니다. 조에서 제출할 때 씁니다.</div>
+    </div>`;
+    $('btnSave').onclick = () => saveDef(d);
+    $('btnCancel').onclick = () => { editing = false; renderDefs(); };
+    $('btnDelDef').onclick = () => removeDef(d);
+    $('btnReset').onclick = () => {
+      if (!confirm('정의서를 이 파일에 처음부터 들어있던 내용으로 되돌립니까?')) return;
+      const used = new Set(records.map(r => r.ind));
+      const missing = [...used].filter(id => !BASE_DEFS.some(b => b.id === id));
+      if (missing.length) { alert('처음의 정의서에 없는 지표의 기록이 있어 되돌릴수 없습니다.'); return; }
+      defs = structuredClone(BASE_DEFS); saveDefs(); editing = false; render(); renderDefs();
+    };
+    $('btnExport').onclick = exportHtml;
+  }
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { activeTab = b.dataset.id; editing = false; renderDefs(); });
+}
+
+function validKey(key, selfId) {
+  if (!/^[A-Z]$/.test(key)) return '건반은 A~Z 의 한글자로 하십시오.';
+  if (defs.some(d => d.key === key && d.id !== selfId)) return `건반 ${key} 는 이미 다른 지표에 쓰고있습니다.`;
+  return null;
+}
+function saveDef(d) {
+  const name = $('e_name').value.trim();
+  if (!name) { alert('지표이름을 쓰십시오.'); return; }
+  d.name = name;
+  DEF_FIELDS.forEach(([k]) => d[k] = $('e_' + k).value.trim());
+  saveDefs(); editing = false; render(); renderDefs();
+}
+function addDef() {
+  const name = prompt('더할 지표의 이름 (례 : 브레이크다운)');
+  if (!name || !name.trim()) return;
+  const key = (prompt('기록에 쓸 건반 (A~Z 한글자)') || '').trim().toUpperCase();
+  const err = validKey(key); if (err) { alert(err); return; }
+  const d = { id: 'ind' + Date.now().toString(36), name: name.trim(), key,
+    metric: name.trim() + '성공률 ＝ 성공 ÷ (성공＋실패)', scope: '', success: '', fail: '', timing: '',
+    exception: '영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다' };
+  defs.push(d); saveDefs();
+  activeTab = d.id; editing = true; render(); renderDefs();
+}
+function removeDef(d) {
+  if (records.some(r => r.ind === d.id)) { alert('이 지표의 기록이 있으므로 삭제할수 없습니다. 먼저 기록을 삭제하십시오.'); return; }
+  if (defs.length === 1) { alert('지표는 하나이상 있어야 합니다.'); return; }
+  if (!confirm(`지표 《${d.name}》를 삭제합니까?`)) return;
+  defs = defs.filter(x => x !== d); saveDefs(); editing = false; render(); renderDefs();
+}
+
+async function exportHtml() {
+  const src = ORIGINAL_HTML;
+  const json = JSON.stringify(defs.map(({ id, name, key, metric, scope, success, fail, timing, exception }) =>
+    ({ id, name, key, metric, scope, success, fail, timing, exception })), null, 2).replace(/<\//g, '<\\/');
+  const out = src.replace(/(<script type="application\/json" id="defsData">)[\s\S]*?(<\/script>)/, `$1\n${json}\n$2`);
+  download(new Blob([out], { type: 'text/html' }), decodeURIComponent(location.pathname.split('/').pop() || '기록도구.html'));
+}
+
+/* ───────── CSV ───────── */
+function download(blob, name) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+$('btnCsv').onclick = () => {
+  if (!records.length) { alert('기록이 없습니다.'); return; }
+  const analyst = $('analyst').value.trim();
+  const head = ['번호', '지표', '건반', '구분', '결과', '영상시간', '영상시간(초)', '선수번호', '메모', '영상', '분석관', '기록일시'];
+  const lines = sortedRecords().map((r, i) => {
+    const d = defById(r.ind);
+    return [i + 1, d ? d.name : r.ind, d ? d.key : '', r.sub || '', RESULTS[r.result].label, fmt(r.t), r.t.toFixed(2),
+      r.player, r.memo, r.src, analyst, new Date(r.at).toLocaleString('ja-JP')].map(csvCell).join(',');
+  });
+  const now = new Date();
+  const ymd = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+  // 엑셀에서 글자가 깨지지 않도록 BOM 을 붙인다
+  download(new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv' }), `${analyst || '기록'}_${ymd}.csv`);
+};
+
+$('btnClear').onclick = e => {
+  e.target.blur();
+  if (!records.length) return;
+  if (!confirm(`기록 ${records.length}건을 모두 지웁니까?\n(먼저 CSV 를 내려받아 두십시오. 지운 기록은 되돌릴수 없습니다.)`)) return;
+  records = []; lastDeleted = null; saveRecords(); render();
+};
+
+$('analyst').value = store.get(LS.analyst, '');
+$('analyst').addEventListener('input', e => store.set(LS.analyst, e.target.value));
+
+render(); renderDefs();
+
+// 링크끝에 #yt=YouTube URL 이 붙어있으면 그 영상을 연다
+(() => {
+  const m = location.hash.match(/[#&]yt=([^&]+)/);
+  if (m) { $('ytUrl').value = decodeURIComponent(m[1]); openYouTube(); }
+})();
+</script>
+</body>
+</html>
