@@ -534,6 +534,25 @@ function renderSummary() {
 }
 
 /* ───────── 정의서 ───────── */
+// 정의서를 글자로 모은다 (고친 정의서를 폼으로 보낼 때 쓴다)
+function defsText() {
+  const head = document.title.replace(/ 기록도구.*/, '');
+  return `【정의서】 ${head}\n` + defs.map(d =>
+    `■ ${d.name} (건반 ${d.key})\n` + DEF_FIELDS.map(([k, label]) => `${label} : ${(d[k] || '').trim() || '(없음)'}`).join('\n')
+  ).join('\n\n');
+}
+async function copyDefs() {
+  const text = defsText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('정의서를 복사했습니다. 폼의 본문에 붙여넣어 수정지시로 보내십시오.', false);
+  } catch (e) {
+    const box = document.getElementById('copyBox');
+    box.hidden = false; box.value = text; box.focus(); box.select();
+    toast('자동으로 복사되지 않았습니다. 아래 칸의 글을 복사하십시오.', false);
+  }
+}
+
 function renderDefs(highlight = false) {
   if (!defById(activeTab)) activeTab = defs[0]?.id;
   $('tabs').innerHTML = defs.map(d =>
@@ -546,9 +565,11 @@ function renderDefs(highlight = false) {
         const v = (d[k] || '').trim();
         return `<dt>${label}</dt><dd class="${k === 'metric' ? 'formula' : ''} ${v ? '' : 'blank'}">${v ? esc(v) : '(아직 쓰지 않았습니다)'}</dd>`;
       }).join('') + `</dl></div>
-      <div class="row"><button id="btnEdit">정의서 고치기</button><button id="btnAdd">지표 더하기</button></div>
-      <div class="note">조의 정의서 v2 와 같은 문장이 되도록 고쳐두십시오. 고친 내용은 이 브라우저에 저장됩니다.</div>`;
+      <div class="row"><button id="btnEdit">정의서 고치기</button><button id="btnCopy">정의서 복사</button><button id="btnAdd">지표 더하기</button></div>
+      <textarea id="copyBox" rows="8" hidden></textarea>
+      <div class="note">고친 정의서는 이 브라우저에만 저장됩니다. 다음 판에도 남기려면 《정의서 복사》를 눌러 폼의 수정지시로 보내십시오.</div>`;
     $('btnEdit').onclick = () => { editing = true; renderDefs(); };
+    $('btnCopy').onclick = copyDefs;
     $('btnAdd').onclick = addDef;
   } else {
     $('defView').innerHTML = `<div class="defedit">
