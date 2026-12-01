@@ -10,7 +10,7 @@
 ## 1回の実行でやること
 
 1. **期限の確認**：`TZ=Asia/Tokyo date +%F` が `2026-12-06` より後なら、何もせず終了する。
-2. `git pull` で最新にする。
+2. **最新にする**：`git fetch origin main && git checkout -B main origin/main`（作業用コピーは古い位置・detached HEAD で始まることがあるため。`git pull` だけでは不十分）。
 3. **回答シートを読む**：Google Drive コネクタの `read_file_content`。fileId は `1TmokqeteqHoVX5t9zg_25gtVzWJwETpqv76Td3C5nak`（「제5회 지시문 제출」）。
    - 列：タイムスタンプ・조・종류（「지시문(처음)」または수정지시）・고치는 판・본문・보낸 사람
 4. **未処理の行を見つける**：`처리기록.md` の「타임스탬프」列に載っていない行が未処理。2026/11/30 11:30 より前の行はすべて処理済みとみなす。
@@ -28,6 +28,7 @@
 9. **転送ページを更新する**：`g{n}/index.html` の `location.replace("v{k}.html" ...)` と `<a href="v{k}.html">` を新しい版に変える。
 10. **台帳に記録する**：`처리기록.md` に、処理した各行を1行ずつ追記する。
 11. **公開する**：`git add -A && git commit -m "{n}조 v{k}: 要点" && git push origin main`。main に直接 push する（GitHub Pages は main から公開される）。
+    - push が non-fast-forward で拒否されたら、`git pull --rebase origin main` してから1回だけ push し直す。それでも失敗したら、エラー文を報告して終える
 
 ## 보류（作らずに保留）にするとき
 - 指示の意味が2通り以上に読めて、どちらでも作れてしまう
