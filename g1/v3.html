@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>1조 기록도구 v3</title>
+<style>
+:root{
+  --bg:#14171c; --panel:#1d2128; --panel2:#252a33; --line:#343b47;
+  --text:#e8ebf0; --muted:#9aa3b2; --accent:#4f9dff;
+  --ok:#2fb36d; --ng:#e5534b; --na:#8a93a3; --warn:#e8a33d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--ng)}
+input,select,textarea{background:#11141a;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+textarea{width:100%;resize:vertical}
+kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;
+  border-radius:4px;background:var(--panel2);font-family:ui-monospace,Menlo,monospace;font-size:12px;text-align:center}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:17px;margin:0 auto 0 0}
+header h1 .ver{font-size:13px;font-weight:400;color:var(--muted);margin-left:8px}
+header label{color:var(--muted)}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14px 16px}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+section h2{font-size:14px;margin:0 0 10px;color:var(--muted);font-weight:600}
+
+/* 영상 */
+.src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.src input[type=url]{flex:1;min-width:200px}
+.stage{position:relative;background:#000;aspect-ratio:16/9;border-radius:8px;overflow:hidden}
+.stage video,.stage iframe,#ytBox{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:20px;line-height:1.8}
+.stage.drag{outline:3px dashed var(--accent);outline-offset:-6px}
+#ytShield{position:absolute;inset:0;cursor:pointer;display:none}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.time{font-family:ui-monospace,Menlo,monospace;font-size:16px;min-width:150px}
+.focus{margin-left:auto;font-size:12px;padding:4px 10px;border-radius:20px;background:#173a26;color:#7fe0a8}
+.focus.lost{background:#4a2a10;color:#ffc27a}
+
+/* 입력 */
+.pending{display:none;margin-top:10px;padding:12px;border:2px solid var(--accent);border-radius:10px;background:#16263d}
+.pending.on{display:block}
+.pending .head{font-size:16px;margin-bottom:10px}
+.pending .btns{display:flex;flex-wrap:wrap;gap:8px}
+.pending .btns button{font-size:15px;padding:10px 16px}
+.b-ok{border-color:var(--ok)!important}.b-ng{border-color:var(--ng)!important}.b-na{border-color:var(--na)!important}
+.keyhelp{margin-top:10px;color:var(--muted);font-size:12px;line-height:2}
+
+/* 기록목록 */
+.tablewrap{max-height:420px;overflow:auto;position:relative}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}
+td input{width:100%;min-width:60px}
+td.num{color:var(--muted);text-align:right}
+.tbtn{font-family:ui-monospace,Menlo,monospace;padding:3px 8px}
+tr.flash{animation:flash 1.2s}
+@keyframes flash{from{background:#2a4a75}to{background:transparent}}
+.r-success{color:var(--ok)}.r-fail{color:var(--ng)}.r-nj{color:var(--na)}.r-win{color:#4fc3f7}.r-lose{color:var(--warn)}
+.pending .step{color:var(--muted);font-size:13px;margin:4px 0 6px}
+.pending .btns + .step{margin-top:12px}
+.pending button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* 집계 */
+.sum td,.sum th{text-align:right}.sum td:first-child,.sum th:first-child{text-align:left}
+.rate{font-size:18px;font-weight:700}
+.calc{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.7}
+
+/* 정의서 */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.def{border-radius:8px;transition:box-shadow .2s}
+.def.hl{box-shadow:0 0 0 2px var(--accent)}
+.def dl{margin:0}
+.def dt{color:var(--accent);font-weight:600;font-size:12px;margin-top:10px}
+.def dd{margin:3px 0 0;white-space:pre-wrap;line-height:1.65}
+.def dd.blank{color:var(--warn)}
+.def .formula{background:var(--panel2);border-radius:6px;padding:8px 10px;font-weight:600}
+.defedit label{display:block;color:var(--accent);font-size:12px;font-weight:600;margin:10px 0 3px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.note{color:var(--muted);font-size:12px;line-height:1.7;margin-top:10px}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2b313c;border:1px solid var(--line);
+  border-radius:8px;padding:10px 14px;display:none;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:10}
+#toast.on{display:flex}
+
+/* 시간지표 */
+.tpanel{margin-top:10px;display:grid;gap:8px}
+.trow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.trow .tname{min-width:110px;font-weight:600}
+.trow button.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+.trow .tnow{margin-left:auto;color:var(--muted);font-size:12px}
+.r-foul{color:var(--warn)}
+.sumblock{margin-bottom:14px}
+.sumblock h3{font-size:13px;margin:0 0 6px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>경기분석 기록도구 <span class="ver">1조 · v3</span></h1>
+  <label>분석관 <input id="analyst" size="10" placeholder="이름"></label>
+  <button id="btnCsv" class="primary">CSV 내려받기</button>
+  <button id="btnClear" class="danger">기록 모두 지우기</button>
+</header>
+
+<main>
+  <div>
+    <section>
+      <div class="src">
+        <button id="btnFile">영상파일 열기</button>
+        <input id="fileInput" type="file" accept="video/*" hidden>
+        <input id="ytUrl" type="url" placeholder="YouTube URL 을 붙여넣기">
+        <button id="btnYt">YouTube 열기</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="empty" id="empty">영상파일을 열거나 여기에 끌어다 놓으십시오.<br>YouTube 는 웃칸에 URL 을 붙여넣으십시오.</div>
+        <video id="video" hidden playsinline></video>
+        <div id="ytBox" hidden></div>
+        <div id="ytShield" title="눌러서 재생/일시정지"></div>
+      </div>
+      <div class="controls">
+        <button id="btnBack">◀◀ 5초</button>
+        <button id="btnPlay">재생 / 정지</button>
+        <button id="btnFwd">5초 ▶▶</button>
+        <select id="rate" title="재생속도">
+          <option value="0.25">0.25배</option><option value="0.5">0.5배</option>
+          <option value="1" selected>1배</option><option value="1.5">1.5배</option><option value="2">2배</option>
+        </select>
+        <span class="time" id="time">00:00.0 / 00:00</span>
+        <label id="ytDirectWrap" hidden><input type="checkbox" id="ytDirect"> YouTube 화면 직접 조작</label>
+        <span class="focus" id="focus">건반입력 준비됨</span>
+      </div>
+      <div class="controls">
+        <label><input type="checkbox" id="optPause" checked> 건반을 누르면 일시정지</label>
+        <label><input type="checkbox" id="optResume" checked> 결과를 고르면 다시 재생</label>
+        <label>구간 <select id="half"><option value="1">전반</option><option value="2">후반</option></select> <kbd>H</kbd></label>
+      </div>
+
+      <div class="tpanel" id="tpanel"></div>
+
+      <div class="pending" id="pending">
+        <div class="head" id="pendingHead"></div>
+        <div id="pendingBody"></div>
+      </div>
+
+      <div class="keyhelp" id="keyhelp"></div>
+    </section>
+
+    <section>
+      <h2>기록목록 <span id="count"></span></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>번호</th><th>영상시간</th><th>구간</th><th>지표</th><th>볼·오프로드</th><th>결과</th><th>선수번호</th><th>메모</th><th></th></tr></thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
+      <div class="note">영상시간을 누르면 그 장면으로 이동합니다. 결과는 목록에서 고칠수 있습니다. 잘못 입력한 기록은 ✕ 로 삭제합니다.<br>
+        시간지표(볼보유률·테리토리획득률)는 건반을 누른 때부터 다음에 건반을 누를 때까지를 그 상태의 시간으로 셉니다.</div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>집계</h2>
+      <div id="sumBox"></div>
+    </section>
+
+    <section>
+      <h2>정의서 (판정기준)</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="defView"></div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo">되돌리기</button></div>
+
+<!--
+  정의서의 기본값. 조의 정의서 v2 를 여기에 써넣으면 제출하는 HTML 파일에 그대로 남는다.
+  (도구안의 《정의서 고치기》로 고친 내용은 그 브라우저에만 저장된다.
+   《정의서를 넣은 HTML 내려받기》를 쓰면 고친 정의서가 들어간 HTML 파일을 만들수 있다.)
+-->
+<script type="application/json" id="defsData">
+[
+  {
+    "id": "tackle",
+    "name": "태클성공률",
+    "key": "T",
+    "metric": "タックル成功率 ＝ 成功タックル数 ÷ 総タックル数",
+    "scope": "自チームが守備側となり、相手のボールキャリアに対して、タックルを試みた場面。",
+    "success": "相手を合法的に捕らえて地面に倒し、タックルが成立した場合",
+    "fail": "タックルを試みたが相手を捕らえられず、突破された場合。",
+    "timing": "タックルの成立、相手の突破、タックル後のプレー継続を映像で確認する。タックル後に相手がオフロードしたかどうかは別に記録。",
+    "exception": "2人以上による共同タックルは1回として記録\n反則を伴うタックルは別分類にする\n영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  },
+  {
+    "id": "poss",
+    "name": "볼보유률",
+    "key": "A·B·S·Z",
+    "metric": "ボール保持率 ＝ 自チームのボール保持時間 ÷ 総プレー時間",
+    "scope": "試合中、自チームがボールを保持している時間。\n試合全体、前半・後半別に記録する。",
+    "success": "自チームがボールを保持し、攻撃を継続出来ている状態の事",
+    "fail": "ノックオン、パスミス、相手のボール奪取によって保持を失う事。",
+    "timing": "ボールの所有権とプレーの状態を基準に保持開始から保持終了までの時間を計測する。",
+    "exception": "スクラム、ラインアウト、ペナルティーなどの停止時間は実際のプレー時間に含めない。ボールがこぼれて両チームが競り合っている時間も含めない。\nキック中のボールも計測に含めない。\n영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  },
+  {
+    "id": "terr",
+    "name": "테리토리획득률",
+    "key": "E·J·N·W·X",
+    "metric": "テリトリー獲得率 ＝ 敵陣でのプレー時間 ÷ 総プレー時間",
+    "scope": "試合中、ボールがハーフウェイラインを基準にどちらの陣地にあるかを記録する。",
+    "success": "敵陣でプレーする時間が長く、敵陣プレー率が高い事。",
+    "fail": "自陣でプレーする時間が長く、敵陣プレー率が低い事。",
+    "timing": "ボールの位置を基準に、敵陣・自陣でのプレー時間を計測する。単に選手が敵陣にいるかどうかは判断しない。",
+    "exception": "キック中のボール、プレー停止中の位置は含まない。ハーフウェイライン上のボールは「中立」として記録。\n영상에서 보이지 않는 장면 → 《판정불가》로 기록하고 분모에서 뺀다"
+  },
+  {
+    "id": "kick",
+    "name": "킥",
+    "key": "K",
+    "metric": "",
+    "scope": "",
+    "success": "",
+    "fail": "",
+    "timing": "",
+    "exception": ""
+  }
+]
+</script>
+
+<script>
+'use strict';
+const ORIGINAL_HTML = '<!doctype html>\n' + document.documentElement.outerHTML;
+
+// 지표마다 기록하는 방식. 여기에 없는 지표(《지표 더하기》로 더한것)는 킥과 같은 방식으로 기록한다
+const KICK_RESULTS = {
+  success: { label: '성공', digit: '1', cls: 'r-success' },
+  fail:    { label: '실패', digit: '2', cls: 'r-fail' },
+  win:     { label: '이김', digit: '3', cls: 'r-win' },
+  lose:    { label: '짐',   digit: '4', cls: 'r-lose' },
+};
+const IND = {
+  kick:   { type: 'kick', results: KICK_RESULTS },
+  tackle: { type: 'tackle', results: {
+    success: { label: '성공',     digit: '1', cls: 'r-success' },
+    fail:    { label: '실패',     digit: '2', cls: 'r-fail' },
+    nj:      { label: '판정불가', digit: '3', cls: 'r-nj' },
+    foul:    { label: '반칙',     digit: '4', cls: 'r-foul' },
+  } },
+  poss: { type: 'time', states: {
+    ours:   { label: '우리팀보유', key: 'A', cls: 'r-success' },
+    theirs: { label: '상대팀보유', key: 'B', cls: 'r-fail' },
+    stop:   { label: '멈춤',       key: 'S', cls: 'r-nj' },
+    nj:     { label: '판정불가',   key: 'Z', cls: 'r-nj' },
+  } },
+  terr: { type: 'time', states: {
+    opp:     { label: '적진',     key: 'E', cls: 'r-success' },
+    own:     { label: '자진',     key: 'J', cls: 'r-fail' },
+    neutral: { label: '중립',     key: 'N', cls: 'r-win' },
+    stop:    { label: '멈춤',     key: 'W', cls: 'r-nj' },
+    nj:      { label: '판정불가', key: 'X', cls: 'r-nj' },
+  } },
+};
+const spec = ind => IND[ind] || IND.kick;
+const isTime = ind => spec(ind).type === 'time';
+const TIME_KEYS = {};   // 건반 → { ind, state }
+Object.entries(IND).forEach(([ind, s]) => s.type === 'time' &&
+  Object.entries(s.states).forEach(([state, v]) => TIME_KEYS[v.key] = { ind, state }));
+// 킥뒤에 공이 어느 팀의것이 되였는가
+const BALLS = { M: { id: 'ours', label: '우리볼' }, Y: { id: 'theirs', label: '상대볼' } };
+const BALL_LABEL = { ours: '우리볼', theirs: '상대볼' };
+const HALF_LABEL = { '1': '전반', '2': '후반' };
+// 지표의 건반으로 쓸수 없는 글자 (다른 조작에 쓰고있다)
+const RESERVED = new Set(['M', 'Y', 'O', 'H', ...Object.keys(TIME_KEYS)]);
+function resultInfo(r) {
+  const s = spec(r.ind);
+  return (s.type === 'time' ? s.states : s.results)[r.result] || { label: r.result, cls: '' };
+}
+const DEF_FIELDS = [
+  ['metric',    '지표명과 계산방법'],
+  ['scope',     '① 범위 ― 무엇을 1번으로 세우는가'],
+  ['success',   '② 《성공》의 조건'],
+  ['fail',      '② 《실패》의 조건'],
+  ['timing',    '③ 판정시점 ― 언제까지 보고 판정하는가'],
+  ['exception', '④ 례외규칙 ― 판단이 어려운 장면과 그 처리'],
+];
+// 조선어입력상태에서는 e.key 가 자모로 오므로 자모 → 로마자 대응표로도 판별한다 (두벌식)
+const JAMO = { 'ㅂ':'Q','ㅈ':'W','ㄷ':'E','ㄱ':'R','ㅅ':'T','ㅛ':'Y','ㅕ':'U','ㅑ':'I','ㅐ':'O','ㅔ':'P',
+  'ㅁ':'A','ㄴ':'S','ㅇ':'D','ㄹ':'F','ㅎ':'G','ㅗ':'H','ㅓ':'J','ㅏ':'K','ㅣ':'L',
+  'ㅋ':'Z','ㅌ':'X','ㅊ':'C','ㅍ':'V','ㅠ':'B','ㅜ':'N','ㅡ':'M',
+  'ㅃ':'Q','ㅉ':'W','ㄸ':'E','ㄲ':'R','ㅆ':'T','ㅒ':'O','ㅖ':'P' };
+
+// 조마다 저장장소를 나눈다 (같은 콤퓨터에서 다른 조의 도구를 열어도 기록이 섞이지 않게)
+const TOOL_ID = 'g1';
+const LS = { records: `pa-tool.${TOOL_ID}.records`, defs: `pa-tool.${TOOL_ID}.defs`, analyst: 'pa-tool.analyst', half: `pa-tool.${TOOL_ID}.half` };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const BASE_DEFS = JSON.parse($('defsData').textContent);
+
+// 새 판의 파일에서 정의서가 바뀌었으면, 브라우저에 남은 앞판의 정의서가 아니라 파일의 정의서를 쓴다
+const BASE_SIG = JSON.stringify(BASE_DEFS);
+const savedDefs = store.get(LS.defs, null);
+let defs = (savedDefs && savedDefs.base === BASE_SIG) ? savedDefs.defs : structuredClone(BASE_DEFS);
+const saveDefs = () => store.set(LS.defs, { base: BASE_SIG, defs });
+let records = store.get(LS.records, []);
+let pending = null;          // { def, t, wasPlaying, ball, result, offload }
+let activeTab = defs[0]?.id;
+let editing = false;
+let lastDeleted = null;      // { rec, index }
+
+function fmt(t, withTenth = true) {
+  if (!isFinite(t) || t < 0) t = 0;
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  const ss = withTenth ? s.toFixed(1).padStart(4, '0') : String(Math.floor(s)).padStart(2, '0');
+  return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + ss;
+}
+const saveRecords = () => store.set(LS.records, records);
+const defById = id => defs.find(d => d.id === id);
+
+/* ───────── 구간 (전반·후반) ───────── */
+$('half').value = store.get(LS.half, '1');
+const curHalf = () => $('half').value;
+function setHalf(h) { $('half').value = h; store.set(LS.half, h); toast(`구간을 《${HALF_LABEL[h]}》으로 바꾸었습니다`, false); }
+$('half').onchange = e => { store.set(LS.half, e.target.value); e.target.blur(); };
+
+/* ───────── 영상 ───────── */
+const video = $('video');
+const player = {
+  kind: null, yt: null, ytReady: false, src: '',
+  time()     { return this.kind === 'file' ? video.currentTime : (this.ytReady ? this.yt.getCurrentTime() : 0); },
+  duration() { return this.kind === 'file' ? video.duration : (this.ytReady ? this.yt.getDuration() : 0); },
+  playing()  { return this.kind === 'file' ? !video.paused && !video.ended : (this.ytReady && this.yt.getPlayerState() === 1); },
+  play()     { if (this.kind === 'file') video.play(); else if (this.ytReady) this.yt.playVideo(); },
+  pause()    { if (this.kind === 'file') video.pause(); else if (this.ytReady) this.yt.pauseVideo(); },
+  toggle()   { this.playing() ? this.pause() : this.play(); },
+  seek(t)    { t = Math.max(0, t); if (this.kind === 'file') video.currentTime = t; else if (this.ytReady) this.yt.seekTo(t, true); },
+  rate(r)    { if (this.kind === 'file') video.playbackRate = r; else if (this.ytReady) this.yt.setPlaybackRate(r); },
+};
+
+function resetStage() {
+  video.pause(); video.removeAttribute('src'); video.load(); video.hidden = true;
+  if (player.yt) { player.yt.destroy(); player.yt = null; }
+  player.ytReady = false;
+  $('ytBox')?.remove();
+  $('ytShield').before(Object.assign(document.createElement('div'), { id: 'ytBox', hidden: true }));
+  $('ytShield').style.display = 'none';
+  $('ytDirectWrap').hidden = true;
+  $('empty').hidden = true;
+}
+
+function openFile(file) {
+  if (!file) return;
+  resetStage();
+  player.kind = 'file'; player.src = file.name;
+  video.src = URL.createObjectURL(file);
+  video.hidden = false; video.controls = true;
+  video.playbackRate = +$('rate').value;
+}
+
+$('btnFile').onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; document.activeElement.blur(); };
+const stage = $('stage');
+stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('drag'); });
+stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
+stage.addEventListener('drop', e => {
+  e.preventDefault(); stage.classList.remove('drag');
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith('video/')) || e.dataTransfer.files[0];
+  openFile(f);
+});
+// 영상에 초점이 남으면 Space·화살표가 브라우저의 기본조작과 겹치므로 초점을 뺀다
+video.addEventListener('click', () => setTimeout(() => video.blur(), 0));
+video.addEventListener('seeked', () => video.blur());
+
+function parseYouTube(url) {
+  url = url.trim();
+  if (/^[\w-]{11}$/.test(url)) return { id: url, start: 0 };
+  let u; try { u = new URL(url); } catch (e) { return null; }
+  let id = null;
+  if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1, 12);
+  else if (u.searchParams.get('v')) id = u.searchParams.get('v');
+  else { const m = u.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[2]; }
+  if (!id) return null;
+  const t = u.searchParams.get('t') || u.searchParams.get('start') || '0';
+  const mm = t.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
+  const start = mm ? (+mm[1] || 0) * 3600 + (+mm[2] || 0) * 60 + (+mm[3] || 0) : 0;
+  return { id, start };
+}
+
+let ytApi = null;
+function loadYTApi() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  return ytApi ||= new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = resolve;
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytApi = null; reject(); };
+    document.head.appendChild(s);
+  });
+}
+
+async function openYouTube() {
+  const p = parseYouTube($('ytUrl').value);
+  if (!p) { alert('YouTube URL 을 알아볼수 없습니다.'); return; }
+  if (location.protocol === 'file:') {
+    toast('파일을 직접 연 상태에서는 YouTube가 재생되지 않을수 있습니다. 재생되지 않으면 영상파일을 내려받아 《영상파일 열기》를 쓰십시오.', false);
+  }
+  try { await loadYTApi(); } catch (e) { alert('YouTube 에 련결할수 없습니다. 인터네트련결을 확인하십시오.'); return; }
+  resetStage();
+  player.kind = 'yt'; player.src = 'https://youtu.be/' + p.id;
+  $('ytBox').hidden = false;
+  player.yt = new YT.Player('ytBox', {
+    videoId: p.id,
+    playerVars: { start: p.start, rel: 0, playsinline: 1, disablekb: 1, origin: location.origin },
+    events: {
+      onReady: () => { player.ytReady = true; player.rate(+$('rate').value); },
+      onError: e => alert('YouTube 영상을 재생할수 없습니다 (오유코드 ' + e.data + ').\n소유자가 다른 싸이트에서의 재생을 막은 영상일수 있습니다.'),
+    },
+  });
+  $('ytShield').style.display = $('ytDirect').checked ? 'none' : 'block';
+  $('ytDirectWrap').hidden = false;
+  document.activeElement.blur();
+}
+$('btnYt').onclick = openYouTube;
+$('ytUrl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) openYouTube(); });
+// YouTube 화면을 직접 누르면 건반입력이 영상안에 빼앗기므로, 보통은 투명한 덮개로 눌림을 받는다
+$('ytShield').onclick = () => player.toggle();
+$('ytDirect').onchange = e => { $('ytShield').style.display = e.target.checked ? 'none' : 'block'; e.target.blur(); };
+
+$('btnPlay').onclick = () => player.toggle();
+$('btnBack').onclick = () => player.seek(player.time() - 5);
+$('btnFwd').onclick  = () => player.seek(player.time() + 5);
+$('rate').onchange = e => { player.rate(+e.target.value); e.target.blur(); };
+document.querySelectorAll('.controls button').forEach(b => b.addEventListener('mouseup', () => b.blur()));
+
+setInterval(() => {
+  $('time').textContent = fmt(player.time()) + ' / ' + fmt(player.duration(), false);
+  const lost = !document.hasFocus() || document.activeElement?.tagName === 'IFRAME';
+  const f = $('focus');
+  f.classList.toggle('lost', lost);
+  f.textContent = lost ? '건반입력 안됨 ― 영상밖의 빈곳을 누르십시오' : '건반입력 준비됨';
+}, 200);
+
+/* ───────── 기록 (킥·태클) ───────── */
+function startPending(def) {
+  const wasPlaying = pending ? pending.wasPlaying : player.playing();
+  if ($('optPause').checked) player.pause();
+  pending = { def, t: player.time(), wasPlaying, ball: null, result: null, offload: false, half: curHalf() };
+  renderPending();
+  $('pending').classList.add('on');
+  activeTab = def.id; editing = false; renderDefs(true);
+}
+
+function renderPending() {
+  if (!pending) return;
+  const s = spec(pending.def.id);
+  const resBtns = Object.entries(s.results).map(([k, v]) =>
+    `<button class="${k === 'success' ? 'b-ok' : k === 'fail' ? 'b-ng' : k === 'nj' ? 'b-na' : ''} ${k === pending.result ? 'on' : ''}" data-res="${k}"><kbd>${v.digit}</kbd> ${v.label}</button>`).join('') +
+    '<button data-res="cancel"><kbd>Esc</kbd> 취소</button>';
+  let need, body;
+  if (s.type === 'tackle') {
+    need = '결과(1~4)를 고르십시오';
+    body = `<div class="step">결과 &nbsp;(오프로드가 있었으면 먼저 <kbd>O</kbd>)</div>
+      <div class="btns"><button data-off="1" class="${pending.offload ? 'on' : ''}"><kbd>O</kbd> 오프로드 있음</button></div>
+      <div class="btns" style="margin-top:8px">${resBtns}</div>`;
+  } else {
+    need = !pending.ball ? '킥뒤의 볼(M·Y)을 고르십시오' : !pending.result ? '결과(1~4)를 고르십시오' : '';
+    body = `<div class="step">① 킥뒤의 볼</div>
+      <div class="btns">${Object.entries(BALLS).map(([l, b]) =>
+        `<button data-ball="${l}" class="${b.id === pending.ball ? 'on' : ''}"><kbd>${l}</kbd> ${b.label}</button>`).join('')}</div>
+      <div class="step">② 결과</div><div class="btns">${resBtns}</div>`;
+  }
+  $('pendingHead').innerHTML = `<b>${esc(pending.def.name)}</b> &nbsp;${fmt(pending.t)} &nbsp;― ${need}`;
+  $('pendingBody').innerHTML = body;
+}
+// 킥은 볼과 결과를 둘다 고르면 기록한다 (어느쪽을 먼저 골라도 된다). 태클은 결과를 고르면 기록한다
+function chooseBall(letter) {
+  if (!pending || spec(pending.def.id).type !== 'kick') return;
+  pending.ball = BALLS[letter].id; renderPending(); if (pending.result) finishPending(pending.result);
+}
+function toggleOffload() { if (!pending || spec(pending.def.id).type !== 'tackle') return; pending.offload = !pending.offload; renderPending(); }
+function chooseResult(res) {
+  if (!pending) return;
+  if (res === 'cancel') { finishPending('cancel'); return; }
+  pending.result = res; renderPending();
+  if (spec(pending.def.id).type === 'tackle' || pending.ball) finishPending(res);
+}
+function finishPending(res) {
+  if (!pending) return;
+  const p = pending; pending = null;
+  $('pending').classList.remove('on');
+  if (res !== 'cancel') {
+    const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      ind: p.def.id, t: p.t, result: res, ball: p.ball || '', offload: p.offload, half: p.half,
+      player: '', memo: '', src: player.src, at: new Date().toISOString() };
+    records.push(rec); saveRecords(); render(rec.id);
+  }
+  if ($('optPause').checked && $('optResume').checked && p.wasPlaying) player.play();
+  $('defView').querySelector('.def')?.classList.remove('hl');
+}
+$('pendingBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.res) chooseResult(b.dataset.res);
+  else if (b.dataset.ball) chooseBall(b.dataset.ball);
+  else if (b.dataset.off) toggleOffload();
+  b.blur();
+});
+
+/* ───────── 기록 (시간지표 : 볼보유률·테리토리획득률) ───────── */
+// 상태가 바뀐 시점만 기록한다. 그 상태의 시간 ＝ 다음에 상태가 바뀐 시점 － 이 시점
+const timeEvents = ind => records.filter(r => r.ind === ind).sort((a, b) => a.t - b.t || a.at.localeCompare(b.at));
+function stateAt(ind, t) {
+  let cur = null;
+  for (const r of timeEvents(ind)) { if (r.t <= t + 0.05) cur = r; else break; }
+  return cur;
+}
+function segments(ind) {
+  const evs = timeEvents(ind), now = player.time();
+  return evs.map((r, i) => ({ r, dur: Math.max(0, (i < evs.length - 1 ? evs[i + 1].t : Math.max(r.t, now)) - r.t) }));
+}
+function recordTime(ind, state) {
+  const def = defById(ind); if (!def) return;
+  const t = player.time();
+  const cur = stateAt(ind, t);
+  if (cur && cur.result === state) { toast(`${def.name} : 이미 《${IND[ind].states[state].label}》입니다`, false); return; }
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    ind, t, result: state, ball: '', offload: false, half: curHalf(),
+    player: '', memo: '', src: player.src, at: new Date().toISOString() };
+  records.push(rec); saveRecords(); render(rec.id);
+}
+
+function renderTpanel() {
+  $('tpanel').innerHTML = defs.filter(d => isTime(d.id)).map(d =>
+    `<div class="trow" data-ind="${d.id}"><span class="tname">${esc(d.name)}</span>` +
+    Object.entries(IND[d.id].states).map(([k, v]) =>
+      `<button data-state="${k}"><kbd>${v.key}</kbd> ${v.label}</button>`).join('') +
+    '<span class="tnow"></span></div>').join('');
+  updateTpanel();
+}
+function updateTpanel() {
+  const t = player.time();
+  $('tpanel').querySelectorAll('.trow').forEach(row => {
+    const cur = stateAt(row.dataset.ind, t);
+    row.querySelectorAll('button').forEach(b => b.classList.toggle('cur', !!cur && b.dataset.state === cur.result));
+    row.querySelector('.tnow').textContent = cur ? `지금 : ${IND[row.dataset.ind].states[cur.result].label} (${fmt(cur.t)}부터)` : '아직 기록이 없습니다';
+  });
+}
+$('tpanel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-state]'); if (!b) return;
+  recordTime(b.closest('.trow').dataset.ind, b.dataset.state); b.blur();
+});
+setInterval(() => {
+  updateTpanel();
+  if (player.playing() && records.some(r => isTime(r.ind))) renderSummary();
+}, 500);
+
+function deleteRecord(id) {
+  const i = records.findIndex(r => r.id === id);
+  if (i < 0) return;
+  lastDeleted = { rec: records[i], index: i };
+  records.splice(i, 1); saveRecords(); render();
+  const d = defById(lastDeleted.rec.ind);
+  toast(`${fmt(lastDeleted.rec.t)} ${d ? d.name : ''} ${resultInfo(lastDeleted.rec).label} 기록을 삭제했습니다`);
+}
+function undoDelete() {
+  if (!lastDeleted) return;
+  records.splice(lastDeleted.index, 0, lastDeleted.rec);
+  const id = lastDeleted.rec.id; lastDeleted = null;
+  saveRecords(); render(id); hideToast();
+}
+let toastTimer;
+function toast(msg, undo = true) {
+  $('toastMsg').textContent = msg; $('toast').classList.add('on');
+  $('toastUndo').hidden = !undo;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
+}
+function hideToast() { $('toast').classList.remove('on'); }
+$('toastUndo').onclick = e => { undoDelete(); e.target.blur(); };
+
+/* ───────── 건반 ───────── */
+function letterOf(e) {
+  if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
+  if (e.key && e.key.length === 1) return JAMO[e.key] || e.key.toUpperCase();
+  return null;
+}
+function digitOf(e) {
+  const m = e.code.match(/^(?:Digit|Numpad)([0-9])$/);
+  return m ? m[1] : (/^[0-9]$/.test(e.key) ? e.key : null);
+}
+const isTyping = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) &&
+  !(el.tagName === 'INPUT' && /^(checkbox|radio|button|file)$/.test(el.type));
+
+window.addEventListener('keydown', e => {
+  const el = document.activeElement;
+  if (isTyping(el)) {
+    if ((e.key === 'Enter' && !e.isComposing && el.tagName === 'INPUT') || e.key === 'Escape') el.blur();
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) {
+    if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ' && lastDeleted) { e.preventDefault(); undoDelete(); }
+    return;
+  }
+  const digit = digitOf(e), letter = letterOf(e);
+  if (pending && digit) {
+    const hit = Object.entries(spec(pending.def.id).results).find(([, v]) => v.digit === digit);
+    if (hit) { e.preventDefault(); chooseResult(hit[0]); return; }
+  }
+  if (pending && BALLS[letter] && spec(pending.def.id).type === 'kick') { e.preventDefault(); chooseBall(letter); return; }
+  if (pending && letter === 'O' && spec(pending.def.id).type === 'tackle') { e.preventDefault(); toggleOffload(); return; }
+  if (e.key === 'Escape') { if (pending) { e.preventDefault(); finishPending('cancel'); } return; }
+  if (e.code === 'Space') { e.preventDefault(); player.toggle(); return; }
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    const step = e.shiftKey ? 1 : 5;
+    player.seek(player.time() + (e.code === 'ArrowLeft' ? -step : step));
+    return;
+  }
+  if ((e.code === 'Backspace' || e.code === 'Delete') && !pending) {
+    e.preventDefault();
+    const last = records.reduce((a, r) => (!a || r.at > a.at ? r : a), null);
+    if (last) deleteRecord(last.id);
+    return;
+  }
+  if (e.repeat) return;
+  if (letter === 'H') { e.preventDefault(); setHalf(curHalf() === '1' ? '2' : '1'); return; }
+  const tk = TIME_KEYS[letter];
+  if (tk && defById(tk.ind)) { e.preventDefault(); recordTime(tk.ind, tk.state); return; }
+  const def = letter && defs.find(d => d.key === letter);
+  if (def && !isTime(def.id)) { e.preventDefault(); startPending(def); }
+}, true);
+
+/* ───────── 화면그리기 ───────── */
+function render(flashId) {
+  renderList(flashId); renderSummary(); renderKeyhelp(); renderTpanel();
+}
+
+function renderKeyhelp() {
+  const ev = defs.filter(d => !isTime(d.id));
+  $('keyhelp').innerHTML =
+    ev.map(d => {
+      const s = spec(d.id);
+      const res = Object.values(s.results).map(v => `<kbd>${v.digit}</kbd> ${v.label}`).join(' ');
+      return `<kbd>${esc(d.key)}</kbd> ${esc(d.name)} &nbsp;→&nbsp; ` +
+        (s.type === 'tackle' ? '(<kbd>O</kbd> 오프로드) + ' : '<kbd>M</kbd> 우리볼 <kbd>Y</kbd> 상대볼 + ') + res;
+    }).join('<br>') +
+    ' &nbsp;<kbd>Esc</kbd> 취소<br>' +
+    defs.filter(d => isTime(d.id)).map(d => `${esc(d.name)} : ` +
+      Object.values(IND[d.id].states).map(v => `<kbd>${v.key}</kbd> ${v.label}`).join(' ')).join('<br>') +
+    '<br><kbd>H</kbd> 전반/후반 바꾸기 (전반이 끝나면 먼저 멈춤을 누른다) &nbsp; ' +
+    '<kbd>Space</kbd> 재생/정지 &nbsp; <kbd>←</kbd><kbd>→</kbd> 5초 (Shift 와 함께 1초) &nbsp; ' +
+    '<kbd>Backspace</kbd> 마지막 기록 삭제 &nbsp; <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> 삭제 되돌리기<br>' +
+    '※ 조선어입력상태에서도 그대로 쓸수 있습니다.';
+}
+
+function sortedRecords() { return [...records].sort((a, b) => a.t - b.t || a.at.localeCompare(b.at)); }
+
+function renderList(flashId) {
+  const rows = sortedRecords();
+  $('count').textContent = `(${rows.length}건)`;
+  $('list').innerHTML = rows.map((r, i) => {
+    const d = defById(r.ind), s = spec(r.ind);
+    const choices = s.type === 'time' ? s.states : s.results;
+    const opts = Object.entries(choices).map(([k, v]) => `<option value="${k}" ${k === r.result ? 'selected' : ''}>${v.label}</option>`).join('');
+    const extra = s.type === 'kick'
+      ? `<select data-act="ball">${Object.entries(BALL_LABEL).map(([k, v]) => `<option value="${k}" ${k === r.ball ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+      : s.type === 'tackle' ? `<label><input type="checkbox" data-act="offload" ${r.offload ? 'checked' : ''}> 오프로드</label>` : '';
+    return `<tr data-id="${r.id}" class="${r.id === flashId ? 'flash' : ''}">
+      <td class="num">${i + 1}</td>
+      <td><button class="tbtn" data-act="seek">${fmt(r.t)}</button></td>
+      <td><select data-act="half">${Object.entries(HALF_LABEL).map(([k, v]) => `<option value="${k}" ${k === (r.half || '') ? 'selected' : ''}>${v}</option>`).join('')}${r.half ? '' : '<option value="" selected>―</option>'}</select></td>
+      <td>${esc(d ? d.name : r.ind)}</td>
+      <td>${extra}</td>
+      <td><select data-act="result" class="${resultInfo(r).cls}">${opts}</select></td>
+      <td><input data-act="player" value="${esc(r.player)}" size="4"></td>
+      <td><input data-act="memo" value="${esc(r.memo)}"></td>
+      <td><button class="danger" data-act="del" title="삭제">✕</button></td></tr>`;
+  }).join('') || '<tr><td colspan="9" style="color:var(--muted)">아직 기록이 없습니다.</td></tr>';
+  // 화면전체는 움직이지 않고, 기록목록의 안에서만 새 기록이 보이게 한다 (영상이 계속 보이도록)
+  const row = flashId && $('list').querySelector(`tr[data-id="${flashId}"]`);
+  if (row) {
+    const wrap = row.closest('.tablewrap');
+    if (row.offsetTop < wrap.scrollTop + 30 || row.offsetTop + row.offsetHeight > wrap.scrollTop + wrap.clientHeight)
+      wrap.scrollTop = row.offsetTop - wrap.clientHeight / 2;
+  }
+}
+
+$('list').addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  const id = e.target.closest('tr')?.dataset.id;
+  const r = records.find(r => r.id === id);
+  if (!r) return;
+  if (act === 'seek') { player.seek(r.t); e.target.blur(); }
+  if (act === 'del') deleteRecord(id);
+});
+$('list').addEventListener('change', e => {
+  const act = e.target.dataset.act, r = records.find(r => r.id === e.target.closest('tr').dataset.id);
+  if (!r) return;
+  if (act === 'result') { r.result = e.target.value; e.target.className = resultInfo(r).cls; }
+  if (act === 'ball') r.ball = e.target.value;
+  if (act === 'half') r.half = e.target.value;
+  if (act === 'offload') r.offload = e.target.checked;
+  if (act === 'player' || act === 'memo') r[act] = e.target.value.trim();
+  else { e.target.blur(); renderSummary(); updateTpanel(); }
+  saveRecords();
+});
+
+const pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '―';
+function renderSummary() {
+  $('sumBox').innerHTML = defs.map(d => {
+    const s = spec(d.id), rs = records.filter(r => r.ind === d.id);
+    if (s.type === 'kick') {
+      const rows = [['ours', '우리볼'], ['theirs', '상대볼'], [null, '합계']].map(([ball, label]) => {
+        const c = { success: 0, fail: 0, win: 0, lose: 0 };
+        const sub = rs.filter(r => ball ? r.ball === ball : true);
+        sub.forEach(r => c[r.result] !== undefined && c[r.result]++);
+        return { label, c, n: sub.length };
+      });
+      return `<div class="sumblock"><h3>${esc(d.name)} <kbd>${esc(d.key)}</kbd></h3><table class="sum">
+        <thead><tr><th>킥뒤의 볼</th><th>성공</th><th>실패</th><th>이김</th><th>짐</th><th>합계</th></tr></thead><tbody>` +
+        rows.map(({ label, c, n }) => `<tr><td>${label}</td><td class="r-success">${c.success}</td><td class="r-fail">${c.fail}</td>
+          <td class="r-win">${c.win}</td><td class="r-lose">${c.lose}</td><td class="rate">${n}</td></tr>`).join('') +
+        `</tbody></table><div class="calc">${esc(d.name)} ${rows[2].n}번중 우리볼 ${rows[0].n}번 &nbsp;→&nbsp; 우리볼이 된 비률 ＝ ${rows[0].n} ÷ ${rows[2].n} ＝ ${pct(rows[0].n, rows[2].n)}</div></div>`;
+    }
+    if (s.type === 'tackle') {
+      const c = { success: 0, fail: 0, nj: 0, foul: 0 };
+      rs.forEach(r => c[r.result] !== undefined && c[r.result]++);
+      const off = rs.filter(r => r.offload).length, den = c.success + c.fail;
+      return `<div class="sumblock"><h3>${esc(d.name)} <kbd>${esc(d.key)}</kbd></h3><table class="sum">
+        <thead><tr><th></th><th>성공</th><th>실패</th><th>판정불가</th><th>반칙</th><th>오프로드</th><th>성공률</th></tr></thead>
+        <tbody><tr><td>합계</td><td class="r-success">${c.success}</td><td class="r-fail">${c.fail}</td><td class="r-nj">${c.nj}</td>
+        <td class="r-foul">${c.foul}</td><td>${off}</td><td class="rate">${pct(c.success, den)}</td></tr></tbody></table>
+        <div class="calc">성공률 ＝ 성공 ÷ (성공＋실패) ＝ ${c.success} ÷ ${den} ＝ ${pct(c.success, den)}<br>
+        ※ 판정불가는 분모에서 뺀다. 반칙은 별도로 세우고 성공률의 계산에는 넣지 않았다. 오프로드는 태클 ${rs.length}번중 ${off}번.</div></div>`;
+    }
+    // 시간지표
+    const st = IND[d.id].states, keys = Object.keys(st);
+    const segs = segments(d.id);
+    const rows = [['1', '전반'], ['2', '후반'], [null, '합계']].map(([h, label]) => {
+      const c = Object.fromEntries(keys.map(k => [k, 0]));
+      segs.filter(x => h ? x.r.half === h : true).forEach(x => c[x.r.result] += x.dur);
+      return { label, c };
+    });
+    const rate = c => d.id === 'poss' ? [c.ours, c.ours + c.theirs] : [c.opp, c.opp + c.own + c.neutral];
+    const formula = d.id === 'poss' ? '볼보유률 ＝ 우리팀보유 ÷ (우리팀보유＋상대팀보유)' : '테리토리획득률 ＝ 적진 ÷ (적진＋자진＋중립)';
+    return `<div class="sumblock"><h3>${esc(d.name)} <kbd>${esc(d.key)}</kbd></h3><table class="sum">
+      <thead><tr><th></th>${keys.map(k => `<th>${st[k].label}</th>`).join('')}<th>${esc(d.name)}</th></tr></thead><tbody>` +
+      rows.map(({ label, c }) => `<tr><td>${label}</td>${keys.map(k => `<td class="${st[k].cls}">${fmt(c[k], false)}</td>`).join('')}
+        <td class="rate">${pct(...rate(c))}</td></tr>`).join('') +
+      `</tbody></table><div class="calc">${formula}<br>※ 멈춤·판정불가의 시간은 분모에서 뺀다.</div></div>`;
+  }).join('');
+}
+
+/* ───────── 정의서 ───────── */
+// 정의서를 글자로 모은다 (고친 정의서를 폼으로 보낼 때 쓴다)
+function defsText() {
+  const head = document.title.replace(/ 기록도구.*/, '');
+  return `【정의서】 ${head}\n` + defs.map(d =>
+    `■ ${d.name} (건반 ${d.key})\n` + DEF_FIELDS.map(([k, label]) => `${label} : ${(d[k] || '').trim() || '(없음)'}`).join('\n')
+  ).join('\n\n');
+}
+async function copyDefs() {
+  const text = defsText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('정의서를 복사했습니다. 폼의 본문에 붙여넣어 수정지시로 보내십시오.', false);
+  } catch (e) {
+    const box = document.getElementById('copyBox');
+    box.hidden = false; box.value = text; box.focus(); box.select();
+    toast('자동으로 복사되지 않았습니다. 아래 칸의 글을 복사하십시오.', false);
+  }
+}
+
+function renderDefs(highlight = false) {
+  if (!defById(activeTab)) activeTab = defs[0]?.id;
+  $('tabs').innerHTML = defs.map(d =>
+    `<button data-id="${d.id}" class="${d.id === activeTab ? 'on' : ''}">${esc(d.name)} <kbd>${esc(d.key)}</kbd></button>`).join('');
+  const d = defById(activeTab);
+  if (!d) { $('defView').innerHTML = ''; return; }
+  if (!editing) {
+    $('defView').innerHTML = `<div class="def ${highlight ? 'hl' : ''}"><dl>` +
+      DEF_FIELDS.map(([k, label]) => {
+        const v = (d[k] || '').trim();
+        return `<dt>${label}</dt><dd class="${k === 'metric' ? 'formula' : ''} ${v ? '' : 'blank'}">${v ? esc(v) : '(아직 쓰지 않았습니다)'}</dd>`;
+      }).join('') + `</dl></div>
+      <div class="row"><button id="btnEdit">정의서 고치기</button><button id="btnCopy">정의서 복사</button><button id="btnAdd">지표 더하기</button></div>
+      <textarea id="copyBox" rows="8" hidden></textarea>
+      <div class="note">고친 정의서는 이 브라우저에만 저장됩니다. 다음 판에도 남기려면 《정의서 복사》를 눌러 폼의 수정지시로 보내십시오.</div>`;
+    $('btnEdit').onclick = () => { editing = true; renderDefs(); };
+    $('btnCopy').onclick = copyDefs;
+    $('btnAdd').onclick = addDef;
+  } else {
+    $('defView').innerHTML = `<div class="defedit">
+      <label>지표이름 (목록·집계에 나오는 이름)</label><input id="e_name" value="${esc(d.name)}">
+      <label>건반 (A~Z 한글자)</label>${isTime(d.id) ? `<input id="e_key" value="${esc(d.key)}" size="10" readonly title="시간지표의 건반은 여기서 바꿀수 없습니다">` : `<input id="e_key" value="${esc(d.key)}" maxlength="1" size="3">`}
+      ${DEF_FIELDS.map(([k, label]) => `<label>${label}</label><textarea id="e_${k}" rows="${k === 'exception' ? 4 : 2}">${esc(d[k] || '')}</textarea>`).join('')}
+      <div class="row">
+        <button class="primary" id="btnSave">저장</button><button id="btnCancel">취소</button>
+        <button class="danger" id="btnDelDef">이 지표 삭제</button>
+      </div>
+      <div class="row"><button id="btnReset">처음의 정의서로 되돌리기</button><button id="btnExport">정의서를 넣은 HTML 내려받기</button></div>
+      <div class="note">《정의서를 넣은 HTML 내려받기》는 지금의 정의서를 기본값으로 넣은 도구파일을 만듭니다. 조에서 제출할 때 씁니다.</div>
+    </div>`;
+    $('btnSave').onclick = () => saveDef(d);
+    $('btnCancel').onclick = () => { editing = false; renderDefs(); };
+    $('btnDelDef').onclick = () => removeDef(d);
+    $('btnReset').onclick = () => {
+      if (!confirm('정의서를 이 파일에 처음부터 들어있던 내용으로 되돌립니까?')) return;
+      const used = new Set(records.map(r => r.ind));
+      const missing = [...used].filter(id => !BASE_DEFS.some(b => b.id === id));
+      if (missing.length) { alert('처음의 정의서에 없는 지표의 기록이 있어 되돌릴수 없습니다.'); return; }
+      defs = structuredClone(BASE_DEFS); saveDefs(); editing = false; render(); renderDefs();
+    };
+    $('btnExport').onclick = exportHtml;
+  }
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { activeTab = b.dataset.id; editing = false; renderDefs(); });
+}
+
+function validKey(key, selfId) {
+  if (!/^[A-Z]$/.test(key)) return '건반은 A~Z 의 한글자로 하십시오.';
+  if (RESERVED.has(key)) return `건반 ${key} 는 다른 조작에 쓰고있으므로 쓸수 없습니다.`;
+  if (defs.some(d => d.key === key && d.id !== selfId)) return `건반 ${key} 는 이미 다른 지표에 쓰고있습니다.`;
+  return null;
+}
+function saveDef(d) {
+  const name = $('e_name').value.trim();
+  const key = isTime(d.id) ? d.key : $('e_key').value.trim().toUpperCase();
+  if (!name) { alert('지표이름을 쓰십시오.'); return; }
+  const err = isTime(d.id) ? null : validKey(key, d.id); if (err) { alert(err); return; }
+  d.name = name; d.key = key;
+  DEF_FIELDS.forEach(([k]) => d[k] = $('e_' + k).value.trim());
+  saveDefs(); editing = false; render(); renderDefs();
+}
+function addDef() {
+  const name = prompt('더할 지표의 이름 (례 : 브레이크다운)');
+  if (!name || !name.trim()) return;
+  const key = (prompt('기록에 쓸 건반 (A~Z 한글자)') || '').trim().toUpperCase();
+  const err = validKey(key); if (err) { alert(err); return; }
+  const d = { id: 'ind' + Date.now().toString(36), name: name.trim(), key,
+    metric: name.trim() + '성공률 ＝ 성공 ÷ (성공＋실패)', scope: '', success: '', fail: '', timing: '',
+    exception: '' };
+  defs.push(d); saveDefs();
+  activeTab = d.id; editing = true; render(); renderDefs();
+}
+function removeDef(d) {
+  if (records.some(r => r.ind === d.id)) { alert('이 지표의 기록이 있으므로 삭제할수 없습니다. 먼저 기록을 삭제하십시오.'); return; }
+  if (defs.length === 1) { alert('지표는 하나이상 있어야 합니다.'); return; }
+  if (!confirm(`지표 《${d.name}》를 삭제합니까?`)) return;
+  defs = defs.filter(x => x !== d); saveDefs(); editing = false; render(); renderDefs();
+}
+
+async function exportHtml() {
+  const src = ORIGINAL_HTML;
+  const json = JSON.stringify(defs.map(({ id, name, key, metric, scope, success, fail, timing, exception }) =>
+    ({ id, name, key, metric, scope, success, fail, timing, exception })), null, 2).replace(/<\//g, '<\\/');
+  const out = src.replace(/(<script type="application\/json" id="defsData">)[\s\S]*?(<\/script>)/, `$1\n${json}\n$2`);
+  download(new Blob([out], { type: 'text/html' }), decodeURIComponent(location.pathname.split('/').pop() || '기록도구.html'));
+}
+
+/* ───────── CSV ───────── */
+function download(blob, name) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+$('btnCsv').onclick = () => {
+  if (!records.length) { alert('기록이 없습니다.'); return; }
+  const analyst = $('analyst').value.trim();
+  // 앞의 12렬은 v1 과 같다. 구간·오프로드·지속시간(초)를 뒤에 더했다
+  const head = ['번호', '지표', '건반', '볼', '결과', '영상시간', '영상시간(초)', '선수번호', '메모', '영상', '분석관', '기록일시', '구간', '오프로드', '지속시간(초)'];
+  const dur = new Map();
+  defs.filter(d => isTime(d.id)).forEach(d => segments(d.id).forEach(x => dur.set(x.r.id, x.dur)));
+  const lines = sortedRecords().map((r, i) => {
+    const d = defById(r.ind), s = spec(r.ind);
+    const key = s.type === 'time' ? (s.states[r.result]?.key || '') : (d ? d.key : '');
+    return [i + 1, d ? d.name : r.ind, key, BALL_LABEL[r.ball] || '', resultInfo(r).label, fmt(r.t), r.t.toFixed(2),
+      r.player, r.memo, r.src, analyst, new Date(r.at).toLocaleString('ja-JP'),
+      HALF_LABEL[r.half] || '', s.type === 'tackle' ? (r.offload ? '있음' : '') : '', dur.has(r.id) ? dur.get(r.id).toFixed(2) : '']
+      .map(csvCell).join(',');
+  });
+  const now = new Date();
+  const ymd = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+  // 엑셀에서 글자가 깨지지 않도록 BOM 을 붙인다
+  download(new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv' }), `${analyst || '기록'}_${ymd}.csv`);
+};
+
+$('btnClear').onclick = e => {
+  e.target.blur();
+  if (!records.length) return;
+  if (!confirm(`기록 ${records.length}건을 모두 지웁니까?\n(먼저 CSV 를 내려받아 두십시오. 지운 기록은 되돌릴수 없습니다.)`)) return;
+  records = []; lastDeleted = null; saveRecords(); render();
+};
+
+$('analyst').value = store.get(LS.analyst, '');
+$('analyst').addEventListener('input', e => store.set(LS.analyst, e.target.value));
+
+render(); renderDefs();
+
+// 링크끝에 #yt=YouTube URL 이 붙어있으면 그 영상을 연다
+(() => {
+  const m = location.hash.match(/[#&]yt=([^&]+)/);
+  if (m) { $('ytUrl').value = decodeURIComponent(m[1]); openYouTube(); }
+})();
+</script>
+</body>
+</html>
